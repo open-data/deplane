@@ -3,12 +3,23 @@ def read_docx(document):
     :param document: docx document object
     """
     dep_fields = []
-
+    dep_titles = []
     dep_comments = []
-    for paragraph in document.paragraphs:
+    resource_index = None
+    for index, paragraph in enumerate(document.paragraphs):
+        if 'Data Element Profile' in paragraph.text or 'Profil des éléments de données' in paragraph.text:
+            dep_titles.append(paragraph.text.replace('Data Element Profile', '')
+                                            .replace('Profil des éléments de données', '')
+                                            .replace('\n', '').replace('\r', ''))
+            continue
         if not paragraph.text.startswith('1-') and not paragraph.text.startswith('2-') and not paragraph.text.startswith('3-'):
             continue
-        dep_comments.append('\nDEP: ' + paragraph.text.strip())
+        if paragraph.text.startswith(('1-1 ', '2-1 ', '3-1 ')):
+            resource_index = int(paragraph.text[0]) - 1
+            previous_paragraph = document.paragraphs[index - 1] if index > 0 else None
+            if previous_paragraph:
+                dep_titles.append(previous_paragraph.text.replace('\n', '').replace('\r', ''))
+        dep_comments.append((resource_index, '\nDEP: ' + paragraph.text.strip()))
 
     heading_index = 0
     for index, table in enumerate(document.tables):
@@ -29,8 +40,11 @@ def read_docx(document):
                 if row.cells[0].text.strip() == 'Code':
                     is_options_table = True
                     iter_max = 2
+                    dep_field['RES_INDEX'] = dep_fields[-1]['RES_INDEX']
                 if row.cells[0].text.strip() == 'Attribute':
-                    dep_field['YAML_COMMENTS'] = dep_comments[heading_index]
+                    resource_index, comments = dep_comments[heading_index]
+                    dep_field['YAML_COMMENTS'] = comments
+                    dep_field['RES_INDEX'] = resource_index
                     heading_index += 1
                 continue  # skip table headers
 
@@ -61,45 +75,46 @@ def read_docx(document):
 
         dep_fields.append(dep_field)
 
-    # FIXME: we assume that the 2 resources would not share the same datastore_ids
-    #        in most cases they do, like month and year, or service_id, etc.
-    #        we have to figure out how to differenciate between Resource 1 and
-    #        Resource 2 etc etc from the DEP
-
-    dep_data_dict = {}
+    dep_data_dict = {rtitle: {} for rtitle in dep_titles[1:]}
+    last_field_id = {}
     for index, dep_field in enumerate(dep_fields):
+        resource_index = dep_field.pop('RES_INDEX')
+        resource_title = dep_titles[resource_index + 1]
         if 'ID' not in dep_field:
             # this is a choices dict, add to previous field
-            dep_data_dict[dep_fields[index-1]['ID']]['choices'] = dep_field
+            field_id = last_field_id[resource_index]
+            dep_data_dict[resource_title][field_id]['choices'] = dep_field
             continue
-        if dep_field['ID'] not in dep_data_dict:
-            dep_data_dict[dep_field['ID']] = {}
+        field_id = dep_field['ID']
+        last_field_id[resource_index] = field_id
+        field_data = {}
         if 'YAML_COMMENTS' in dep_field:
-            dep_data_dict[dep_field['ID']] = {'YAML_COMMENTS': dep_field['YAML_COMMENTS']}
+            field_data['YAML_COMMENTS'] = dep_field['YAML_COMMENTS']
         if dep_field.get('Example Value'):
-            dep_data_dict[dep_field['ID']]['example'] = dep_field['Example Value']
+            field_data['example'] = dep_field['Example Value']
         if dep_field.get('Field Name EN') and dep_field.get('Field Name FR'):
-            dep_data_dict[dep_field['ID']]['label'] = {
+            field_data['label'] = {
                 'en': dep_field['Field Name EN'],
                 'fr': dep_field['Field Name FR'],
             }
         if dep_field.get('Description EN') and dep_field.get('Description FR'):
-            dep_data_dict[dep_field['ID']]['description'] = {
+            field_data['description'] = {
                 'en': dep_field['Description EN'],
                 'fr': dep_field['Description FR'],
             }
         if dep_field.get('Obligation EN') and dep_field.get('Obligation FR'):
-            dep_data_dict[dep_field['ID']]['obligation'] = {
+            field_data['obligation'] = {
                 'en': dep_field['Obligation EN'],
                 'fr': dep_field['Obligation FR'],
             }
         if dep_field.get('Occurrence'):
-            dep_data_dict[dep_field['ID']]['occurrence'] = dep_field['Occurrence']
+            field_data['occurrence'] = dep_field['Occurrence']
         if dep_field.get('Validation EN') and dep_field.get('Validation FR'):
-            dep_data_dict[dep_field['ID']]['validation'] = {
+            field_data['validation'] = {
                 'en': dep_field['Validation EN'],
                 'fr': dep_field['Validation FR'],
             }
         if dep_field.get('Character Limit'):
-            dep_data_dict[dep_field['ID']]['max_chars'] = dep_field['Character Limit']
-    return dep_data_dict
+            field_data['max_chars'] = dep_field['Character Limit']
+        dep_data_dict[resource_title][field_id] = field_data
+    return dep_data_dict, dep_titles
