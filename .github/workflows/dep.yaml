@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v3
       - uses: actions/setup-python@v3
-  
+
       - run: |
           pip install jsonschema
           pip install pyyaml
@@ -19,59 +19,59 @@ jobs:
           cd dep
           echo "Generating Data Element Profiles"
           echo "Use of Administrative Aircraft"
-          deplane en https://open.canada.ca/data/recombinant-schema/adminaircraft.json adminaircraft-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/adminaircraft.json adminaircraft-fr.docx
+          deplane en adminaircraft adminaircraft-en.docx
+          deplane fr adminaircraft adminaircraft-fr.docx
           echo "ATI Summaries"
-          deplane en https://open.canada.ca/data/recombinant-schema/ati.json ati-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/ati.json ati-fr.docx
+          deplane en ati ati-en.docx
+          deplane fr ati ati-fr.docx
           echo "Briefing Note Titles and Numbers"
-          deplane en https://open.canada.ca/data/recombinant-schema/briefingt.json briefingt-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/briefingt.json briefingt-fr.docx
+          deplane en briefingt briefingt-en.docx
+          deplane fr briefingt briefingt-fr.docx
           echo "Consultations"
-          deplane en https://open.canada.ca/data/recombinant-schema/consultations.json consultations-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/consultations.json consultations-fr.docx
+          deplane en consultations consultations-en.docx
+          deplane fr consultations consultations-fr.docx
           echo "Contracts over $10,000"
-          deplane en https://open.canada.ca/data/recombinant-schema/contracts.json contracts-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/contracts.json contracts-fr.docx
+          deplane en contracts contracts-en.docx
+          deplane fr contracts contracts-fr.docx
           echo "Aggregated Contracts from -$10,000 to $10,000"
-          deplane en https://open.canada.ca/data/recombinant-schema/contractsa.json contractsa-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/contractsa.json contractsa-fr.docx
+          deplane en contractsa contractsa-en.docx
+          deplane fr contractsa contractsa-fr.docx
           echo "Departmental Audit Committee"
-          deplane en https://open.canada.ca/data/recombinant-schema/dac.json dac-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/dac.json dac-fr.docx
+          deplane en dac dac-en.docx
+          deplane fr dac dac-fr.docx
           echo "Experimentation Inventory"
-          deplane en https://open.canada.ca/data/recombinant-schema/experiment.json experiment-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/experiment.json experiment-fr.docx
+          deplane en experiment experiment-en.docx
+          deplane fr experiment experiment-fr.docx
           echo "Grants and Contributions"
-          deplane en https://open.canada.ca/data/recombinant-schema/grants.json grants-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/grants.json grants-fr.docx
+          deplane en grants grants-en.docx
+          deplane fr grants grants-fr.docx
           echo "Hospitality Expenses"
-          deplane en https://open.canada.ca/data/recombinant-schema/hospitalityq.json hospitalityq-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/hospitalityq.json hospitalityq-fr.docx
+          deplane en hospitalityq hospitalityq-en.docx
+          deplane fr hospitalityq hospitalityq-fr.docx
           echo "Open Data Inventory"
-          deplane en https://open.canada.ca/data/recombinant-schema/inventory.json inventory-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/inventory.json inventory-fr.docx
+          deplane en inventory inventory-en.docx
+          deplane fr inventory inventory-fr.docx
           echo "5th National Action Plan on Open Government Tracker"
-          deplane en https://open.canada.ca/data/recombinant-schema/nap5.json nap5-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/nap5.json nap5-fr.docx
+          deplane en nap5 nap5-en.docx
+          deplane fr nap5 nap5-fr.docx
           echo "Question Period Notes"
-          deplane en https://open.canada.ca/data/recombinant-schema/qpnotes.json qpnotes-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/qpnotes.json qpnotes-fr.docx
+          deplane en qpnotes qpnotes-en.docx
+          deplane fr qpnotes qpnotes-fr.docx
           echo "Position Reclassification"
-          deplane en https://open.canada.ca/data/recombinant-schema/reclassification.json reclassification-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/reclassification.json reclassification-fr.docx
+          deplane en reclassification reclassification-en.docx
+          deplane fr reclassification reclassification-fr.docx
           echo "Service Inventory"
-          deplane en https://open.canada.ca/data/recombinant-schema/service.json service-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/service.json service-fr.docx
+          deplane en service service-en.docx
+          deplane fr service service-fr.docx
           echo "Annual Travel, Hospitality and Conferences"
-          deplane en https://open.canada.ca/data/recombinant-schema/travela.json travela-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/travela.json travela-fr.docx
+          deplane en travela travela-en.docx
+          deplane fr travela travela-fr.docx
           echo "Travel Expenses"
-          deplane en https://open.canada.ca/data/recombinant-schema/travelq.json travelq-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/travelq.json travelq-fr.docx
+          deplane en travelq travelq-en.docx
+          deplane fr travelq travelq-fr.docx
           echo "Acts of Founded Wrongdoing"
-          deplane en https://open.canada.ca/data/recombinant-schema/wrongdoing.json wrongdoing-en.docx
-          deplane fr https://open.canada.ca/data/recombinant-schema/wrongdoing.json wrongdoing-fr.docx
+          deplane en wrongdoing wrongdoing-en.docx
+          deplane fr wrongdoing wrongdoing-fr.docx
           ls -la
           cd ..
           git status

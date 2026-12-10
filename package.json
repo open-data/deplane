@@ -1,0 +1,27 @@
+{
+  "name": "deplane",
+  "version": "0.0.1",
+  "description": "Data Element Profile for Open Government Canada",
+  "dependencies": {},
+  "devDependencies": {
+    "pyright": "1.1.411"
+  },
+  "scripts": {
+    "setup": "uv python install 3.14 && uv sync",
+    "init_catalog": "uv run pybabel init -c babel.cfg -l fr",
+    "extract_messages": "uv run pybabel extract -F babel-mapping.cfg -c babel.cfg src/deplane",
+    "update_catalog": "uv run pybabel update -c babel.cfg",
+    "compile_catalog": "uv run pybabel compile -c babel.cfg"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/open-data/deplane"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/open-data/deplane/issues"
+  },
+  "homepage": "https://github.com/open-data/deplane#readme"
+}

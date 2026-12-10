@@ -1,4 +1,4 @@
-<img alt="skydiver" src="8-parachute-skydiver-silhouette-5.png" align="right" />
+<img alt="skydiver" src="assets/8-parachute-skydiver-silhouette-5.png" align="right" />
 
 deplane
 =======
@@ -15,30 +15,29 @@ Installation
 Install `deplane` and its dependencies into a Python virtual environment:
 
 ```
-python3 -m venv venv
-./venv/bin/activate
-python setup.py develop
+npm install
+npm run setup
 ```
 
 Confirm that `deplane` is installed in the Python virtual environment:
 
 ```
-which deplane
+uv run which deplane
 ```
 
 Usage
 -----
 
 ```
-$ deplane <lang> <url> <filename>
+$ uv run deplane <lang[en|fr]> <pd_type> <filename.docx>
 ```
 
 e.g.
 ```
-$ deplane fr https://open.canada.ca/data/recombinant-schema/consultations.json consultations-fr.docx
+$ uv run deplane fr consultations consultations-fr.docx
 ```
 
-<img alt="skydiver" src="yaml_logo_c.png" align="left" />
+<img alt="skydiver" src="assets/yaml_logo_c.png" align="left" />
 
 replane
 =======
@@ -64,14 +63,16 @@ It does *NOT* update:
 - any Excel formulae
 - any example values (TBD)
 
+It has the capability of adding new Schemas from scratch. So if the given YAML file does not exist or is empty, it will generate a full Recombinant Geno and Chromo for each Resource from the DEP docx file. This heavily lowers human interaction for creating a new Schema. It also has the capability of adding new fields to existing Resource Schemas.
+
 Usage
 -----
 
 ```
-$ replane <yaml/file/path.yaml> <dep/docx/path.docx> --max-line|-l <INT:Optional (default: 130)>
+$ uv run replane <yaml/file/path.yaml> <dep/docx/path.docx> --max-line|-l <INT:Optional (default: 88)>
 ```
 
 e.g.
 ```
-$ replane src/ckanext-canada/ckanext/canada/tables/travelq.yaml dep/travelq-en.docx
+$ uv run replane src/ckanext-canada/ckanext/canada/tables/travelq.yaml dep/travelq-en.docx
 ```

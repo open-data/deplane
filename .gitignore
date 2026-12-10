@@ -1,5 +1,7 @@
 __pycache__
 deplane.egg-info
 *.code-workspace
-**/venv/**
-.dev/**
+venv
+.venv
+.dev
+node_modules
