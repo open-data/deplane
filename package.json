@@ -8,10 +8,10 @@
   },
   "scripts": {
     "setup": "uv python install 3.14 && uv sync",
-    "init_catalog": "uv run pybabel init -c babel.cfg -l fr",
-    "extract_messages": "uv run pybabel extract -F babel-mapping.cfg -c babel.cfg src/deplane",
-    "update_catalog": "uv run pybabel update -c babel.cfg",
-    "compile_catalog": "uv run pybabel compile -c babel.cfg"
+    "init_catalog": "uv run pybabel init -i src/deplane/i18n/deplane.pot -d src/deplane/i18n -D deplane",
+    "extract_messages": "uv run pybabel extract -F babel-mapping.cfg -c babel.cfg -o src/deplane/i18n/deplane.pot src/deplane",
+    "update_catalog": "uv run pybabel update -i src/deplane/i18n/deplane.pot -d src/deplane/i18n -D deplane",
+    "compile_catalog": "uv run pybabel compile -d src/deplane/i18n -D deplane"
   },
   "repository": {
     "type": "git",
