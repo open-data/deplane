@@ -5,3 +5,4 @@ venv
 .venv
 .dev
 node_modules
+*.python.env
