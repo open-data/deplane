@@ -6,14 +6,227 @@ from docx import Document
 from docx.document import Document as DocumentObject
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
-from ruamel.yaml.scalarstring import FoldedScalarString
+from ruamel.yaml.error import CommentMark
+from ruamel.yaml.scalarstring import FoldedScalarString, LiteralScalarString
+from ruamel.yaml.tokens import CommentToken
+
+DEV_DIRECTIVES = {
+    'published_computed_field': ('published_resource_computed_field', True),
+    'data_computed_field': ('data_input_computed_field', True),
+    'no_template': ('import_template_include', False),
+    'no_visible': ('visible_to_public', False),
+    'org_meta': ('published_resource_computed_field', True),
+}
+
+FORMAT_TYPE = {  # convert Format Type to datastore_type
+    'Integer': 'int',
+    'Numeric': 'numeric',
+    'Money': 'numeric',
+    'Year': 'int',
+    'Month': 'int',
+    'Text': 'text',
+    'Controlled List': '_text',
+    'Text Array': '_text',
+    'Date': 'date',
+    'Timestamp': 'timestamp',
+}
+
+SEQUENCE_COMMENT = """
+open_canada_id generation rule:
+\t
+    Assign unique _id across *all* records and so that (_id % 97) == CHANGE_ME
+    These _id values are exported as open_canada_id in the combined csv dataset
+\t
+    The last two _id digits are check digits. Mod 97 prevents almost all numeric
+    typos (Mod 97 is also used for international bank account check digits)
+\t
+    CHANGE_ME chosen only because:
+        "CHANGE_ME", CHANGE_ME ≈ CHANGE_ME, CHANGE_ME ≈ CHANGE_ME
+    open_canada_id values for other record types use values
+    different than 45 so that open_canada_ids are unique across all record types
+\t
+    Use check digits from 03-99 because numbers ending in 00 look approximate,
+    i.e. for all open_canada_id values (_id % 100) > 2
+\t
+NOTE: mapping is sequence name: modulo offset
+\t
+"""
+
+EXTRA_FIELD_DIRECTIVES = [
+    'datatables_col_class: col-lg',
+    "excel_error_formula: 'OR({{default_formula}},ADD_MORE_VALIDATION)'",
+    "js_error_eval: 'VALUE.length > 0 && ADD_MORE_VALIDATION'",
+    "excel_required_formula: 'ADD_REQ_VALIDATION'"
+    "js_required_eval: 'ADD_REQ_VALIDATION'",
+]
+
+DB_VALIDATION_STRINGS = {
+    'REQUIRED': "errors := errors || required_error(NEW.{fid}, '{fid}');",
+    'MAX_CHARS': """NEW.{fid} := trim_lead_trailing(NEW.{fid});
+    errors := errors || max_char_error(NEW.{fid}, {limit}, '{fid}');""",
+    'CHOICE': r"errors := errors || choice_error(NEW.{fid}, {{fid}}, '{fid}');",
+    'MULTI_CHOICES': """crval := choices_clean_error(NEW.{fid}, {{fid}}, '{fid}');
+    errors := errors || crval.error;
+    NEW.{fid} := crval.clean;""",
+}
+
+EXTRA_DB_VALIDATION_FUNCS = [
+    """errors := errors || both_languages_error(NEW.EN_FIELD,
+'EN_FIELD', NEW.FR_FIELD, 'FR_FIELD');
+""",
+    "errors := errors || conditional_required_error(NEW.FIELD, 'FIELD');",
+    """errors := errors ||  fiscal_year_error(NEW.FIELD, 'FIELD',
+MIN:Optional[int4], MAX:Optional[int4]);
+""",
+]
+
+TRIGGER_TEMPLATE = """DECLARE
+    errors text[][] := '{{}}';
+    crval RECORD;
+    importing boolean NOT NULL := (SELECT EXISTS
+        (SELECT 1 FROM datastore_app_context WHERE 'recombinant_import' = ANY(flags)));
+BEGIN
+    -- NOTE: always require primary keys
+    __MAGIC__
+    IF TG_OP = 'UPDATE' THEN
+        errors := errors || required_error(NEW._id, '_id');
+    END IF;
+
+    IF errors = '{{}}' THEN
+        IF NOT importing AND TG_OP = 'INSERT' THEN
+           NEW._id := nextval({sequence_name}) * 100 + 99;
+           NEW._id := NEW._id - (NEW._id - {sequence_modulo_offset}) % 97;
+        END IF;
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION E'TAB-DELIMITED\t%', array_to_string(errors, E'\t');
+END;
+"""
+
+# NOTE: see ckanext.recombinant.types:RecombinantGenoDict
+#       (https://github.com/open-data/ckanext-recombinant/blob/master/ckanext/recombinant/types.py)
+GENO_DIRECTIVE_ORDER = [
+    # ckan
+    'dataset_type',
+    'target_dataset',
+    # semantics
+    'title',
+    'shortname',
+    'notes',
+    'sidebar_extra_content',
+    'guide_link',
+    # misc
+    'template_version',
+    'template_updated',
+    'portal_type',
+    'collection',
+    # datastore
+    'datastore_create_sequences',
+    'datastore_text_types',
+    'resources',
+    # excel
+    'excel_column_heading_style',
+    'excel_edge_style',
+    'excel_example_style',
+    'excel_header_style',
+    'datatables_style',
+]
+
+# NOTE: see ckanext.recombinant.types:RecombinantChromoDict
+#       (https://github.com/open-data/ckanext-recombinant/blob/master/ckanext/recombinant/types.py)
+CHROMO_DIRECTIVE_ORDER = [
+    # semantics
+    'title',
+    'resource_name',
+    'published_resource_id',
+    # capabilities
+    'revision_table',
+    'use_sequence',
+    'edit_using__id',
+    'create_form',
+    'edit_form',
+    'excel_template',
+    'excel_vertical',
+    # ds fields
+    'fields',
+    # datastore
+    'datastore_primary_key',
+    'org_specific_fields',
+    'datastore_reference_table_only',
+    'datastore_foreign_keys',
+    'datastore_indexes',
+    'datastore_constraint_error_templates',
+    'datastore_constraint_errors',
+    'custom_psql',
+    'default_preview_sort',
+    # triggers
+    'triggers',
+    'trigger_strings',
+    'examples',
+]
+
+# NOTE: see ckanext.recombinant.types:RecombinantFieldDict
+#       (https://github.com/open-data/ckanext-recombinant/blob/master/ckanext/recombinant/types.py)
+FIELD_DIRECTIVE_ORDER = [
+    # datastore
+    'datastore_id',
+    'datastore_type',
+    # semantics
+    'label',
+    'description',
+    'obligation',
+    'occurrence',
+    'format_type',
+    'validation',
+    # excel
+    'excel_required',
+    'excel_required_formula',
+    'excel_error_formula',
+    'excel_error_cell_filter_formula',
+    'excel_full_text_choices',
+    'excel_column_width',
+    'excel_row_height',
+    # webform
+    'form_required',
+    'js_required_eval',
+    'js_error_eval',
+    'form_choices_prefix_code',
+    'form_snippet',
+    'max_chars',
+    'form_attrs',
+    # javascript/datatables
+    'datatables_full_text_choices',
+    'datatables_col_class',
+    'preview_class',
+    # choices
+    'choices',
+    'choices_file',
+    'choices_fiscal_year',
+    'choices_reference_table',
+    'choices_filter_query',
+    'choices_suffix_filter',
+    'choices_lookup',
+    # dev
+    'visible_to_public',
+    'published_resource_computed_field',
+    'import_template_include',
+]
 
 
 @click.command()
 @click.argument('yaml_file', type=click.Path())
 @click.argument('docx_file', type=click.Path())
+@click.option(
+    '-h',
+    '--field-helpers',
+    is_flag=True,
+    help='Output extra field directives as comments below each '
+    'field. Helpful for developing new Schemas.',
+)
 @click.option('-l', '--max-line', default=88, help='Max line length to write to YAML')
-def replane(yaml_file: str, docx_file: str, max_line: int = 88):  # noqa: C901
+def replane(  # noqa: C901
+    yaml_file: str, docx_file: str, field_helpers: bool = False, max_line: int = 88
+):
     """
     Create YAML based on Data Element Profile docx
     """
@@ -40,82 +253,140 @@ def replane(yaml_file: str, docx_file: str, max_line: int = 88):  # noqa: C901
     if 'target_dataset' not in geno:
         geno['target_dataset'] = dtype
     if 'title' not in geno:
-        geno.yaml_set_comment_before_after_key('title', before='\n')
         geno['title'] = dtitle
     if 'shortname' not in geno:
         geno['shortname'] = dtitle
     if 'notes' not in geno:
         geno['notes'] = dtitle
     if 'template_version' not in geno:
-        geno.yaml_set_comment_before_after_key('template_version', before='\n')
         geno['template_version'] = 3
     if 'portal_type' not in geno:
-        geno.yaml_set_comment_before_after_key('title', before='\n')
         geno['portal_type'] = 'CHANGE_ME'
     if 'collection' not in geno:
         geno['collection'] = 'CHANGE_ME'
     if new_geno and 'datastore_create_sequences' not in geno:
-        geno.yaml_set_comment_before_after_key(
-            'datastore_create_sequences', before='\n'
-        )
         geno['datastore_create_sequences'] = {f'{dtype}_seq': 'CHANGE_ME[INT]'}
-    if 'resources' not in geno:
-        geno.yaml_set_comment_before_after_key('resources', before='\n')
-        geno['resources'] = []
-        for rtitle in rtitles:
-            rname = rtitle.lower().replace(' ', '_')
-            resource = CommentedMap()
-            resource['title'] = rtitle
-            resource['resource_name'] = rname
-            resource.yaml_set_comment_before_after_key(
-                'published_resource_id', before='\n'
-            )
-            resource['published_resource_id'] = 'CHANGE_ME'
-            resource.yaml_set_comment_before_after_key('use_sequence', before='\n')
-            resource['use_sequence'] = f'{dtype}_seq'
-            resource.yaml_set_comment_before_after_key('edit_using__id', before='\n')
-            resource['edit_using__id'] = True
-            resource['create_form'] = True
-            resource['edit_form'] = True
-            resource['excel_template'] = True
-            resource.yaml_set_comment_before_after_key('fields', before='\n')
-            resource['fields'] = []
-            resource.yaml_set_comment_before_after_key(
-                'datastore_primary_key', before='\n'
-            )
-            resource['datastore_primary_key'] = ['CHANGE_ME']
-            resource['datastore_indexes'] = ''
-            resource.yaml_set_comment_before_after_key(
-                'default_preview_sort', before='\n'
-            )
-            resource['default_preview_sort'] = 'CHANGE_ME'
-            resource.yaml_set_comment_before_after_key('triggers', before='\n')
-            resource['triggers'] = [
-                {f'{rname}_trigger': 'CHANGE_ME'},
-                'update_record_modified_created_trigger',
-            ]
-            resource.yaml_set_comment_before_after_key('trigger_strings', before='\n')
-            resource['trigger_strings'] = {
-                'required_error': 'This field must not be empty',
-            }
-            resource.yaml_set_comment_before_after_key('examples', before='\n')
-            resource['examples'] = {
-                'record': 'CHANGE_ME',
-                'filter_one': 'CHANGE_ME',
-                'sort': 'CHANGE_ME',
-            }
-            geno['resources'].append(resource)
 
-    # FIXME: if the YAML.load loads a geno, it assumes that it has all of the resources,
-    #        but does not handle new resources. check len(rtitles)
-    #        to len(geno['resources'])???
-    for resource in geno['resources']:
+    def _new_resource(_rtitle: str, _rname: str) -> CommentedMap:
+        """
+        Creates a blank resource in the Geno to insert docx field directives into.
+        """
+        return CommentedMap(
+            {
+                'title': _rtitle,
+                'resource_name': _rname,
+                'published_resource_id': 'CHANGE_ME',
+                'use_sequence': f'{dtype}_seq',
+                'edit_using__id': True,
+                'create_form': True,
+                'edit_form': True,
+                'excel_template': True,
+                'fields': [],
+                'datastore_primary_key': ['CHANGE_ME'],
+                'datastore_indexes': '',
+                'default_preview_sort': 'CHANGE_ME',
+                'triggers': [
+                    {f'{rname}_trigger': 'CHANGE_ME'},
+                    'update_record_modified_created_trigger',
+                ],
+                'trigger_strings': {
+                    'required_error': 'This field must not be empty',
+                },
+                'examples': {
+                    'record': {},
+                    'filter_one': 'CHANGE_ME',
+                    'sort': 'CHANGE_ME',
+                },
+            }
+        )
+
+    if 'resources' not in geno:
+        geno['resources'] = []
+        for rindex, rtitle in enumerate(rtitles, 1):
+            rname = f'{dtype}_res_{rindex}'
+            geno['resources'].append(_new_resource(rtitle, rname))
+            click.echo(f'NEW RESOURCE: "{rtitle}" ({rname})')
+    elif len(geno['resources']) != len(rtitles):
+        click.echo(
+            'WARNING: YAML has %s resources, but the DEP docx file has %s'
+            % (len(geno['resources']), len(rtitles))
+        )
+        # check for new resources
+        for i, rtitle in enumerate(rtitles):
+            try:
+                if rtitle == geno['resources'][i]['title']:
+                    continue
+            except IndexError:
+                rname = f'{dtype}_res_{i + 1}'
+                geno['resources'].append(_new_resource(rtitle, rname))
+                click.echo(f'NEW RESOURCE: "{rtitle}" ({rname})')
+                continue
+        # check for deleted resources
+        if len(geno['resources']) > len(rtitles):
+            new_resources = []
+            for i, r in enumerate(geno['resources']):
+                try:
+                    if r['title'] == rtitles[i]:
+                        new_resources.append(r)
+                except IndexError:
+                    click.echo(
+                        f'WARNING: "{r["title"]}" no longer exists '
+                        'in DEP. Removing from Schema...'
+                    )
+                    pass
+            geno['resources'] = new_resources
+
+    for rindex, resource in enumerate(geno['resources']):
+        # order the resource directives
+        ordered_resource = CommentedMap()
+        for key in CHROMO_DIRECTIVE_ORDER:
+            if key in resource:
+                ordered_resource[key] = resource[key]
+        for key, value in resource.items():
+            if key not in ordered_resource:
+                ordered_resource[key] = value
+        resource = ordered_resource
+        # set resource comments
+        if rindex > 0:
+            resource.yaml_set_start_comment(comment='\n', indent=2)
+        resource.yaml_set_comment_before_after_key('published_resource_id', before='\n')
+        resource.yaml_set_comment_before_after_key('use_sequence', before='\n')
+        resource.yaml_set_comment_before_after_key('edit_using__id', before='\n')
+        resource.yaml_set_comment_before_after_key('fields', before='\n')
+        resource.yaml_set_comment_before_after_key('datastore_primary_key', before='\n')
+        resource.yaml_set_comment_before_after_key('default_preview_sort', before='\n')
+        resource.yaml_set_comment_before_after_key('triggers', before='\n')
+        resource.yaml_set_comment_before_after_key('trigger_strings', before='\n')
+        resource.yaml_set_comment_before_after_key('examples', before='\n')
+        geno['resources'][rindex] = resource
+
+    # order the geno directives
+    ordered_geno = CommentedMap()
+    for key in GENO_DIRECTIVE_ORDER:
+        if key in geno:
+            ordered_geno[key] = geno[key]
+    for key, value in geno.items():
+        if key not in ordered_geno:
+            ordered_geno[key] = value
+    geno = ordered_geno
+    # set geno comments
+    geno.yaml_set_comment_before_after_key('title', before='\n')
+    geno.yaml_set_comment_before_after_key('template_version', before='\n')
+    geno.yaml_set_comment_before_after_key('portal_type', before='\n')
+    geno.yaml_set_comment_before_after_key(
+        'datastore_create_sequences', before=SEQUENCE_COMMENT
+    )
+    geno.yaml_set_comment_before_after_key('resources', before='\n')
+
+    for rindex, resource in enumerate(geno['resources'], 1):
+        rname = f'{dtype}_res_{rindex}'
         dep_fields = dep_dict.get(resource['title'], {})
         if not dep_fields:
             click.echo('Resource "%s" has not fields in the DEP' % resource['title'])
             continue
         existing_fields = {field['datastore_id']: field for field in resource['fields']}
         new_fields = CommentedSeq()
+        magic_db_strings = []
         for index, (datastore_id, dep_field) in enumerate(dep_fields.items()):
             field = existing_fields.pop(datastore_id, None)
             if field is None:
@@ -124,6 +395,8 @@ def replane(yaml_file: str, docx_file: str, max_line: int = 88):  # noqa: C901
                 click.echo(f'NEW FIELD: {resource["title"]}: {datastore_id}')
             comments = dep_field.pop('YAML_COMMENTS', None)
             example = dep_field.pop('example', None)
+            is_dev_field = False
+            _magic_db_string = []
             if field['datastore_id'] in dep_fields:
                 # update common keys
                 for _directive in (
@@ -132,10 +405,21 @@ def replane(yaml_file: str, docx_file: str, max_line: int = 88):  # noqa: C901
                     'obligation',
                     'occurrence',
                     'validation',
-                    'max_chars',
+                    'excel_required',
+                    'form_required',
+                    'datastore_type',
+                    'excel_full_text_choices',
+                    'datatables_full_text_choices',
+                    'form_choices_prefix_code',
                 ):
                     if _directive in dep_field:
                         field[_directive] = dep_field[_directive]
+                if field.get('excel_required'):
+                    _magic_db_string.append(
+                        DB_VALIDATION_STRINGS['REQUIRED'].format(
+                            fid=field['datastore_id']
+                        )
+                    )
                 # update FoldedScalarString directives
                 if 'description' in dep_field:
                     # NOTE: double new line for python YAML + Markdown rendering quirks
@@ -160,8 +444,14 @@ def replane(yaml_file: str, docx_file: str, max_line: int = 88):  # noqa: C901
                     )
                 # update max chars
                 if 'max_chars' in dep_field:
+                    field['max_chars'] = int(dep_field['max_chars'])
                     field.setdefault('form_attrs', CommentedMap())
-                    field['form_attrs']['maxlength'] = dep_field['max_chars']
+                    field['form_attrs']['maxlength'] = int(dep_field['max_chars'])
+                    _magic_db_string.append(
+                        DB_VALIDATION_STRINGS['MAX_CHARS'].format(
+                            fid=field['datastore_id'], limit=int(dep_field['max_chars'])
+                        )
+                    )
                 # TODO: check to make sure no choice values were removed/modified.
                 #       raise an Exception if they were, as that would mean
                 #       a data migration.
@@ -177,21 +467,65 @@ def replane(yaml_file: str, docx_file: str, max_line: int = 88):  # noqa: C901
                 elif 'choices' in dep_field:
                     choices_dict = dep_field.pop('choices')
                     field['choices'] = choices_dict
+                if field.get('choices'):
+                    if field.get('datastore_type') == '_text':
+                        _magic_db_string.append(
+                            DB_VALIDATION_STRINGS['MULTI_CHOICES'].format(
+                                fid=field['datastore_id']
+                            )
+                        )
+                    else:
+                        _magic_db_string.append(
+                            DB_VALIDATION_STRINGS['CHOICE'].format(
+                                fid=field['datastore_id']
+                            )
+                        )
+                # update dev flags
+                for _directive, _value in DEV_DIRECTIVES.values():
+                    if _directive in dep_field:
+                        is_dev_field = True
+                        field[_directive] = dep_field[_directive]
                 # update examples
                 if example:
                     examples = resource.get('examples', {})
                     record = examples.get('record')
                     if isinstance(record, dict):
                         record[datastore_id] = example
+                # order the field directives
+                ordered_field = CommentedMap()
+                for key in FIELD_DIRECTIVE_ORDER:
+                    if key in field:
+                        ordered_field[key] = field[key]
+                for key, value in field.items():
+                    if key not in ordered_field:
+                        ordered_field[key] = value
+                field = ordered_field
                 # update comments
                 if comments:
                     if index == 0:
                         comments = comments.replace('\n', '')
                     field.yaml_set_start_comment(comment=comments, indent=2)
+                if field_helpers and new_geno and not is_dev_field:
+                    field.yaml_end_comment_extend(
+                        [
+                            CommentToken(f'# {line}\n', CommentMark(4))
+                            for line in EXTRA_FIELD_DIRECTIVES
+                        ]
+                    )
                 new_fields.append(field)
+                if _magic_db_string:
+                    magic_db_strings.append('\n    '.join(_magic_db_string) + '\n')
         for datastore_id, field in existing_fields.items():
             click.echo(f'WARNING: Field not found in DEP: {datastore_id}')
         resource['fields'] = new_fields
+        if new_geno:
+            for t in resource['triggers']:
+                if isinstance(t, dict) and f'{rname}_trigger' in t:
+                    t[f'{rname}_trigger'] = LiteralScalarString(
+                        TRIGGER_TEMPLATE.replace(
+                            '__MAGIC__', '\n    '.join(magic_db_strings)
+                        )
+                    )
 
     with open(yaml_file, 'w') as f:
         _yaml.dump(geno, f)
@@ -233,18 +567,29 @@ def read_docx(document: DocumentObject) -> Tuple[Dict[str, Any], List[str]]:  # 
         dep_comments.append((resource_index, '\nDEP: ' + paragraph.text.strip()))
 
     heading_index = 0
+    developer_flags = []
     for index, table in enumerate(document.tables):
         if index in [0, 1]:
             continue  # skip reference tables
 
         dep_field = {}
         is_options_table = False
+        is_dev_table = False
         iter_jump = 0
         iter_max = 1
         iter_indx = ''
 
         for row_index, row in enumerate(table.rows):
             if row_index == 0:
+                # check to see if the table is a developer one
+                if row.cells[0].text.strip() == 'Developer Use Only':
+                    developer_flags = [
+                        flag.strip()
+                        for flag in row.cells[1].text.split(',')
+                        if flag.strip()
+                    ]
+                    is_dev_table = True
+                    break
                 # check to see if the table is a controlled list table
                 if row.cells[0].text.strip() == 'Code':
                     is_options_table = True
@@ -254,7 +599,9 @@ def read_docx(document: DocumentObject) -> Tuple[Dict[str, Any], List[str]]:  # 
                     resource_index, comments = dep_comments[heading_index]
                     dep_field['YAML_COMMENTS'] = comments
                     dep_field['RES_INDEX'] = resource_index
+                    dep_field['DEV_FLAGS'] = developer_flags
                     heading_index += 1
+                    developer_flags = []
                 continue  # skip table headers
 
             for cell in row.cells:
@@ -282,7 +629,8 @@ def read_docx(document: DocumentObject) -> Tuple[Dict[str, Any], List[str]]:  # 
                     iter_jump += 1
                     continue
 
-        dep_fields.append(dep_field)
+        if not is_dev_table:
+            dep_fields.append(dep_field)
 
     dep_data_dict = {rtitle: {} for rtitle in dep_titles[1:]}
     last_field_id = {}
@@ -293,12 +641,37 @@ def read_docx(document: DocumentObject) -> Tuple[Dict[str, Any], List[str]]:  # 
             # this is a choices dict, add to previous field
             field_id = last_field_id[resource_index]
             dep_data_dict[resource_title][field_id]['choices'] = dep_field
+            if 'excel_full_text_choices' not in dep_data_dict[resource_title][field_id]:
+                dep_data_dict[resource_title][field_id]['excel_full_text_choices'] = (
+                    False
+                )
+            if (
+                'datatables_full_text_choices'
+                not in dep_data_dict[resource_title][field_id]
+            ):
+                dep_data_dict[resource_title][field_id][
+                    'datatables_full_text_choices'
+                ] = False
+            if (
+                'form_choices_prefix_code'
+                not in dep_data_dict[resource_title][field_id]
+            ):
+                dep_data_dict[resource_title][field_id]['form_choices_prefix_code'] = (
+                    True
+                )
             continue
         field_id = dep_field['ID']
         last_field_id[resource_index] = field_id
         field_data = {}
         if 'YAML_COMMENTS' in dep_field:
             field_data['YAML_COMMENTS'] = dep_field['YAML_COMMENTS']
+        if 'DEV_FLAGS' in dep_field:
+            dev_flags = dep_field.pop('DEV_FLAGS')
+            for flag in dev_flags:
+                if flag not in DEV_DIRECTIVES:
+                    click.echo(f'WARNING: Unknown developer flag "{flag}"')
+                    continue
+                field_data[DEV_DIRECTIVES[flag][0]] = DEV_DIRECTIVES[flag][1]
         if dep_field.get('Example Value'):
             field_data['example'] = dep_field['Example Value']
         if dep_field.get('Field Name EN') and dep_field.get('Field Name FR'):
@@ -316,8 +689,15 @@ def read_docx(document: DocumentObject) -> Tuple[Dict[str, Any], List[str]]:  # 
                 'en': dep_field['Obligation EN'],
                 'fr': dep_field['Obligation FR'],
             }
+        is_required = str(dep_field.get('Obligation EN', '')).strip() == 'Mandatory'
+        field_data['excel_required'] = is_required
+        field_data['form_required'] = is_required
         if dep_field.get('Occurrence'):
             field_data['occurrence'] = dep_field['Occurrence']
+        if dep_field.get('Format Type'):
+            field_data['datastore_type'] = FORMAT_TYPE.get(
+                str(dep_field['Format Type']).strip(), 'UNKNOWN DATA TYPE'
+            )
         if dep_field.get('Validation EN') and dep_field.get('Validation FR'):
             field_data['validation'] = {
                 'en': dep_field['Validation EN'],

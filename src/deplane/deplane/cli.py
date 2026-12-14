@@ -75,8 +75,8 @@ FORMAT_TYPE = {  # convert datastore_type to Format Type
     'numeric': _('Numeric'),
     'money': _('Numeric'),
     'text': _('Text'),
-    '_text': _('Text Array'),
-    'text array': _('Text Array'),
+    '_text': _('Controlled List'),
+    'text array': _('Controlled List'),
     'date': _('Date'),
     'timestamp': _('Timestamp'),
 }
@@ -152,6 +152,7 @@ def deplane(
             lang,
             french_trans,
             remote_choices=f'https://raw.githubusercontent.com/open-data/ckanext-canada/refs/heads/{github}/ckanext/canada/tables',
+            developer_fields=True,
         )
         click.echo('DONE!')
         return
@@ -178,6 +179,7 @@ def write_docx(  # noqa: C901
     lang: str,
     french_trans: Union[GNUTranslations, NullTranslations],
     remote_choices: Optional[str] = None,
+    developer_fields: Optional[bool] = False,
 ):
     """
     :param schema: recombinant-schema json dict
@@ -318,13 +320,31 @@ Indicates what the system will accept in this field."""
         for fnum, field in enumerate(res['fields'], 1):
             typ = field.get('type', field.get('datastore_type'))
             fid = field.get('id', field.get('datastore_id'))
+            is_developer_field = False
+            developer_tags = []
             is_pub_field = field.get('published_resource_computed_field', False)
+            is_data_comp_field = field.get('data_input_computed_field', False)
+            if is_pub_field:
+                is_developer_field = True
+                developer_tags.append('published_computed_field')
+            if is_data_comp_field:
+                is_developer_field = True
+                developer_tags.append('data_computed_field')
             if not field.get('import_template_include', True):
-                continue
+                is_developer_field = True
+                developer_tags.append('no_template')
+                if not developer_fields:
+                    continue
             if not field.get('visible_to_public', True):
-                continue
+                is_developer_field = True
+                developer_tags.append('no_visible')
+                if not developer_fields:
+                    continue
             if fid == 'owner_org' or fid == 'owner_org_title':
-                continue
+                is_developer_field = True
+                developer_tags.append('org_meta')
+                if not developer_fields:
+                    continue
 
             flabel = (
                 field['label']
@@ -333,8 +353,26 @@ Indicates what the system will accept in this field."""
             )
             document.add_heading(f'{rnum}-{fnum} {flabel}\n', 2)
 
+            top_color = 'd9d9d9'
+            left_color = 'c6d9f1'
+            right_color = None
+            if is_developer_field:
+                with build_table(
+                    document,
+                    [Cm(4.69), Cm(11.80)],
+                    top_color='b3b3b3',
+                ) as (trow, mrow, ttable):
+                    trow(_('Developer Use Only'), ','.join(developer_tags))
+                top_color = 'cacaca'
+                left_color = 'cacaca'
+                right_color = 'cacaca'
+
             with build_table(
-                document, [Cm(4.69), Cm(11.80)], top_color='d9d9d9', left_color='c6d9f1'
+                document,
+                [Cm(4.69), Cm(11.80)],
+                top_color=top_color,
+                left_color=left_color,
+                right_color=right_color,
             ) as (trow, mrow, ttable):
                 trow(_('Attribute'), _('Attribute Description'))
 
@@ -386,6 +424,7 @@ Indicates what the system will accept in this field."""
                     obligation_fr = french_trans.gettext(obligation_fr)
                 if not obligation_fr:
                     obligation_fr = french_trans.gettext('Optional')
+
                 mrow(_('Obligation EN'), obligation_en)
                 mrow(_('Obligation FR'), obligation_fr)
 
@@ -420,11 +459,45 @@ Indicates what the system will accept in this field."""
                 eg_r = res.get(
                     'example_record', res.get('examples', {}).get('record', None)
                 )
-                if not is_pub_field and eg_r.get(fid):
+                if (
+                    not is_pub_field
+                    and not is_data_comp_field
+                    and not is_developer_field
+                    and eg_r.get(fid)
+                ):
                     eg = eg_r[fid]
                     if isinstance(eg, list):
                         eg = ','.join(eg)
                     trow(_('Example Value'), str(eg))
+
+                if 'choices_file' in field:
+                    cf = (
+                        (' (' + remote_choices + '/' + field['choices_file'] + ')')
+                        if remote_choices
+                        else ''
+                    )
+                    trow(_('Choices File'), str(field['choices_file']) + cf)
+
+                if 'choices_fiscal_year' in field:
+                    fdict = field['choices_fiscal_year']
+                    trow(
+                        _('Dynamic Choices (func)'),
+                        f'choices_fiscal_year(min_year:{fdict.get("min_year", 2005)},'
+                        f'max_year:{fdict.get("max_year", 2005)},'
+                        f'month_start:{fdict.get("month_start", 4)})',
+                    )
+
+                if 'choices_reference_table' in field:
+                    ftable = f'https://open.canada.ca/data/api/action/datastore_search?resource_id={field["choices_reference_table"]}'
+                    fquery = (
+                        (' (' + field['choices_filter_query'] + ')')
+                        if 'choices_filter_query' in field
+                        else ''
+                    )
+                    trow(
+                        _('Dynamic Choices (table)'),
+                        f'{field["choices_reference_table"]} ({ftable}){fquery}',
+                    )
 
             fchoices = field.get('choices')
             if 'choices_file' in field and remote_choices:
@@ -650,11 +723,12 @@ def insert_markdown(document: Union[DocumentObject, _Cell], markdown: str):  # n
             assert 0, element.tag
 
 
-def format_table(
+def format_table(  # noqa: C901
     table: Table,
     widths: Optional[List[Cm]] = None,
     top_color: Optional[str] = None,
     left_color: Optional[str] = None,
+    right_color: Optional[str] = None,
 ):
     if widths:
         # for Word
@@ -669,6 +743,13 @@ def format_table(
         for cell in table.columns[0].cells:
             element = parse_xml(
                 r'<w:shd {} w:fill="{}"/>'.format(nsdecls('w'), left_color)
+            )
+            cast(BaseOxmlElement, cell._tc.get_or_add_tcPr()).append(element)
+
+    if right_color and len(table.columns) > 1:
+        for cell in table.columns[1].cells:
+            element = parse_xml(
+                r'<w:shd {} w:fill="{}"/>'.format(nsdecls('w'), right_color)
             )
             cast(BaseOxmlElement, cell._tc.get_or_add_tcPr()).append(element)
 
