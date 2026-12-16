@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-16 12:38-0500\n"
+"POT-Creation-Date: 2026-12-16 12:45-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,8 +25,8 @@ msgstr ""
 msgid "Conditional"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:58 src/deplane/deplane/cli.py:465
-#: src/deplane/deplane/cli.py:481
+#: src/deplane/deplane/cli.py:58 src/deplane/deplane/cli.py:474
+#: src/deplane/deplane/cli.py:490
 msgid "Optional"
 msgstr ""
 
@@ -129,15 +129,15 @@ msgid ""
 "see for all elements:"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:259 src/deplane/deplane/cli.py:432
+#: src/deplane/deplane/cli.py:259 src/deplane/deplane/cli.py:441
 msgid "Attribute"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:259 src/deplane/deplane/cli.py:432
+#: src/deplane/deplane/cli.py:259 src/deplane/deplane/cli.py:441
 msgid "Attribute Description"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:261 src/deplane/deplane/cli.py:446
+#: src/deplane/deplane/cli.py:261 src/deplane/deplane/cli.py:455
 msgid "Field Name EN"
 msgstr ""
 
@@ -147,7 +147,7 @@ msgid ""
 " in English"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:268 src/deplane/deplane/cli.py:447
+#: src/deplane/deplane/cli.py:268 src/deplane/deplane/cli.py:456
 msgid "Field Name FR"
 msgstr ""
 
@@ -157,7 +157,7 @@ msgid ""
 " in French"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:275 src/deplane/deplane/cli.py:451
+#: src/deplane/deplane/cli.py:275 src/deplane/deplane/cli.py:460
 msgid "Description EN"
 msgstr ""
 
@@ -165,7 +165,7 @@ msgstr ""
 msgid "This provides a brief description of the element in English"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:279 src/deplane/deplane/cli.py:452
+#: src/deplane/deplane/cli.py:279 src/deplane/deplane/cli.py:461
 msgid "Description FR"
 msgstr ""
 
@@ -189,11 +189,25 @@ msgid ""
 "- Optional"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:293 src/deplane/deplane/cli.py:488
-msgid "Format Type"
+#: src/deplane/deplane/cli.py:293 src/deplane/deplane/cli.py:495
+msgid "Occurrence"
 msgstr ""
 
 #: src/deplane/deplane/cli.py:294
+msgid ""
+"\n"
+"Indicates whether the element can have multiple values or not. Options "
+"are:\n"
+"\n"
+"- Single\n"
+"- Repeatable\n"
+msgstr ""
+
+#: src/deplane/deplane/cli.py:302 src/deplane/deplane/cli.py:497
+msgid "Format Type"
+msgstr ""
+
+#: src/deplane/deplane/cli.py:303
 msgid ""
 "\n"
 "Options are:\n"
@@ -206,154 +220,150 @@ msgid ""
 "- Timestamp (YYYY-MM-DD hh:mm:ss)"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:305 src/deplane/deplane/cli.py:505
+#: src/deplane/deplane/cli.py:314 src/deplane/deplane/cli.py:514
 msgid "Validation EN"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:307
+#: src/deplane/deplane/cli.py:316
 msgid ""
 "Describes the condition or conditions according\n"
 "to which a value shall be present in English.\n"
 "Indicates what the system will accept in this field."
 msgstr ""
 
-#: src/deplane/deplane/cli.py:313 src/deplane/deplane/cli.py:506
+#: src/deplane/deplane/cli.py:322 src/deplane/deplane/cli.py:515
 msgid "Validation FR"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:315
+#: src/deplane/deplane/cli.py:324
 msgid ""
 "Describes the condition or conditions according\n"
 "to which a value shall be present in French.\n"
 "Indicates what the system will accept in this field."
 msgstr ""
 
-#: src/deplane/deplane/cli.py:321 src/deplane/deplane/cli.py:526
+#: src/deplane/deplane/cli.py:330 src/deplane/deplane/cli.py:535
 msgid "Example Value"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:323
+#: src/deplane/deplane/cli.py:332
 msgid ""
 "Provide one or more real examples of the values that may appear, e.g. "
 "“CODE1” or “Family Services Reform Program”"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:328 src/deplane/deplane/cli.py:567
+#: src/deplane/deplane/cli.py:337 src/deplane/deplane/cli.py:576
 msgid ""
 "\n"
 "Controlled List Values:"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:334 src/deplane/deplane/cli.py:571
+#: src/deplane/deplane/cli.py:343 src/deplane/deplane/cli.py:580
 msgid "Code"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:334 src/deplane/deplane/cli.py:571
+#: src/deplane/deplane/cli.py:343 src/deplane/deplane/cli.py:580
 msgid "English"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:334 src/deplane/deplane/cli.py:571
+#: src/deplane/deplane/cli.py:343 src/deplane/deplane/cli.py:580
 msgid "French"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:335
+#: src/deplane/deplane/cli.py:344
 msgid "English Description 1"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:335
+#: src/deplane/deplane/cli.py:344
 msgid "French Description 1"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:336
+#: src/deplane/deplane/cli.py:345
 msgid "English Description 2"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:336
+#: src/deplane/deplane/cli.py:345
 msgid "French Description 2"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:338
+#: src/deplane/deplane/cli.py:347
 msgid ""
 "\n"
 "Template Styles"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:341
+#: src/deplane/deplane/cli.py:350
 msgid ""
 "The following table provides the current, configurable styling for the "
 "Excel Templates:"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:348
+#: src/deplane/deplane/cli.py:357
 msgid "Classification"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:348
+#: src/deplane/deplane/cli.py:357
 msgid "Current Styling"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:420
+#: src/deplane/deplane/cli.py:429
 msgid "Developer Use Only"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:449
+#: src/deplane/deplane/cli.py:458
 msgid "ID"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:483
+#: src/deplane/deplane/cli.py:492
 msgid "Obligation EN"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:484
+#: src/deplane/deplane/cli.py:493
 msgid "Obligation FR"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:486
-msgid "Occurrence"
-msgstr ""
-
-#: src/deplane/deplane/cli.py:510
+#: src/deplane/deplane/cli.py:519
 msgid "Character Limit"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:534
+#: src/deplane/deplane/cli.py:543
 msgid "Choices File"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:539
+#: src/deplane/deplane/cli.py:548
 msgid "Dynamic Choices (func)"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:553
+#: src/deplane/deplane/cli.py:562
 msgid "Dynamic Choices (table)"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:594
+#: src/deplane/deplane/cli.py:603
 #, python-format
 msgid "Extras for: %s"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:595
+#: src/deplane/deplane/cli.py:604
 msgid "Extra Value"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:599
+#: src/deplane/deplane/cli.py:608
 msgid "Due Date"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:605
+#: src/deplane/deplane/cli.py:614
 msgid "Deadline (English)"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:613
+#: src/deplane/deplane/cli.py:622
 msgid "Deadline (French)"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:621
+#: src/deplane/deplane/cli.py:630
 msgid "Lead Department"
 msgstr ""
 
-#: src/deplane/deplane/cli.py:633
+#: src/deplane/deplane/cli.py:642
 msgid "Summit for Democracy"
 msgstr ""
 

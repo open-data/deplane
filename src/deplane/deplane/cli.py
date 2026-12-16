@@ -290,6 +290,14 @@ Indicates whether the element is required to always or sometimes be present
 - Optional"""),
         )
         mrow(
+            _('Occurrence'),
+            _("""
+Indicates whether the element can have multiple values or not. Options are:
+
+- Single
+- Repeatable"""),
+        )
+        mrow(
             _('Format Type'),
             _("""
 Options are:
