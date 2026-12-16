@@ -54,7 +54,7 @@ _ = lambda x: x  # noqa: E731
 
 OBLIGATION = {  # convert required to Obligation
     'mandatory': _('Mandatory'),
-    'conditional': _('Mandatory, conditional'),
+    'conditional': _('Conditional'),
     'optional': _('Optional'),
 }
 
@@ -286,7 +286,7 @@ Indicates whether the element is required to always or sometimes be present
 (i.e., contain a value). Options are:
 
 - Mandatory
-- Mandatory, conditional
+- Conditional
 - Optional"""),
         )
         mrow(
@@ -297,7 +297,7 @@ Options are:
 - Integer (e.g. page count, year or month number)
 - Numeric (e.g. decimal, currency values)
 - Text
-- Text Array (e.g. one or more codes from a controlled list)
+- Controlled List (e.g. one or more codes from a controlled list)
 - Date (YYYY-MM-DD)
 - Timestamp (YYYY-MM-DD hh:mm:ss)"""),
         )
