@@ -641,7 +641,7 @@ Indicates what the system will accept in this field."""
                                     cells[0].text = _('Summit for Democracy')
                                     default = 'TODO - supply value (must be '
                                     '"true" or "false")'
-                                    cells[1].text = v.get('s4d') or default
+                                    cells[1].text = str(v.get('s4d')) or default
                         # :END: Special stuff for National Action Plans :END:
 
             document.add_paragraph('\n\n')
