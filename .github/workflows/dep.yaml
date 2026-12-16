@@ -24,7 +24,8 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - run: |
+      - name: Generate DEP Files
+        run: |
           npm ci
           npm run setup
           npm run compile_catalog
@@ -52,11 +53,13 @@ jobs:
           );
 
           echo "Generating Data Element Profiles";
+          echo "\n";
 
           for dep in "${!deps[@]}"; do
             echo "${deps[$dep]}";
             uv run deplane en ${dep} dep/${dep}-en.docx
             uv run deplane fr ${dep} dep/${dep}-fr.docx
+            echo "\n";
           done;
 
           ls -la dep;
