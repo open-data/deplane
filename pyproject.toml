@@ -1,0 +1,162 @@
+[build-system]
+requires = ['setuptools>=83']
+build-backend = 'setuptools.build_meta'
+
+[project]
+name = 'deplane'
+version = '0.0.1'
+description = 'Data Element Profile for Open Government Canada'
+readme = 'README.md'
+license = { text = 'GPL-3.0-or-later' }
+authors = [
+    { name = 'Open Government Canada', email = 'opendevelopment-developpementouvert@tbs-sct.gc.ca' }
+]
+requires-python = '>=3.14'
+dependencies = [
+    "click>=8.5.1",
+    "lxml>=6.2.1",
+    "markdown>=3.11.4",
+    "python-docx>=1.2.0",
+    "requests>=2.34.2",
+    "ruamel-yaml>=0.19.1",
+    "ruff==0.16.1",
+    "types-lxml>=2026.2.16",
+]
+keywords = ['data', 'profile', 'doc', 'docx', 'yaml', 'yml']
+classifiers = [
+    'Programming Language :: Python :: 3',
+    'License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)',
+]
+
+[project.urls]
+Homepage = 'https://github.com/open-data/deplane#readme'
+Repository = 'https://github.com/open-data/deplane'
+
+[project.scripts]
+deplane = 'deplane.deplane.cli:deplane'
+replane = 'deplane.replane.cli:replane'
+
+[tool.uv.sources]
+deplane = { path = '.', editable = true }
+
+[tool.setuptools]
+package-dir = {'' = 'src'}
+
+[tool.setuptools.packages.find]
+where = ['src']
+
+[tool.setuptools.package-data]
+deplane = []
+
+[tool.pyright]
+pythonVersion = '3.14'
+include = ['src/deplane']
+exclude = ['.*', '.venv', '**/node_modules', '**/__pycache__']
+strict = []
+strictParameterNoneValue = true
+reportFunctionMemberAccess = true
+reportMissingImports = true
+reportMissingModuleSource = true
+reportMissingTypeStubs = false
+reportImportCycles = false
+reportUnusedImport = true
+reportUnusedClass = true
+reportUnusedFunction = true
+reportUnusedVariable = true
+reportDuplicateImport = true
+reportOptionalSubscript = true
+reportOptionalMemberAccess = true
+reportOptionalCall = true
+reportOptionalIterable = true
+reportOptionalContextManager = true
+reportOptionalOperand = true
+reportTypedDictNotRequiredAccess = false
+reportConstantRedefinition = true
+reportIncompatibleMethodOverride = false
+reportIncompatibleVariableOverride = true
+reportOverlappingOverload = true
+reportUntypedFunctionDecorator = false
+reportUnknownParameterType = true
+reportUnknownArgumentType = false
+reportUnknownLambdaType = false
+reportUnknownMemberType = false
+reportMissingTypeArgument = true
+reportInvalidTypeVarUse = true
+reportCallInDefaultInitializer = true
+reportUnknownVariableType = false
+reportUntypedBaseClass = true
+reportUnnecessaryIsInstance = true
+reportUnnecessaryCast = true
+reportUnnecessaryComparison = true
+reportAssertAlwaysTrue = true
+reportSelfClsParameterName = true
+reportUnusedCallResult = false
+useLibraryCodeForTypes = true
+reportGeneralTypeIssues = true
+reportPropertyTypeMismatch = true
+reportWildcardImportFromLibrary = true
+reportUntypedClassDecorator = false
+reportUntypedNamedTuple = true
+reportPrivateUsage = false
+reportPrivateImportUsage = true
+reportInconsistentConstructor = true
+reportMissingSuperCall = false
+reportUninitializedInstanceVariable = false
+reportInvalidStringEscapeSequence = true
+reportMissingParameterType = true
+reportImplicitStringConcatenation = false
+reportUndefinedVariable = true
+reportUnboundVariable = true
+reportInvalidStubStatement = true
+reportIncompleteStub = true
+reportUnsupportedDunderAll = true
+reportUnusedCoroutine = true
+reportUnnecessaryTypeIgnoreComment = true
+reportMatchNotExhaustive = true
+
+[tool.ruff]
+line-length = 88
+target-version = 'py314'
+exclude = ['.*', './.venv', './node_modules']
+
+[tool.ruff.format]
+quote-style = 'single'
+indent-style = 'space'
+
+[tool.ruff.lint]
+select = [
+    # 'ANN0', # type annotations for function arguments
+    # 'B',  # likely bugs and design problems
+    # 'BLE',  # do not catch blind exception
+    # 'C4',  # better list/set/dict comprehensions
+    'C90',  # check McCabe complexity
+    # 'DTZ', # enforce timezone in date objects
+    'E',  # pycodestyle error
+    'W',  # pycodestyle warning
+    'F',  # pyflakes
+    # 'FA', # verify annotations from future
+    'G',  # format strings for logging statements
+    # 'N',  # naming conventions
+    # 'I',  # isort
+    # 'ICN', # import conventions
+    # 'D1',  # require doc
+    # 'D2',  # doc formatting
+    # 'D4',  # doc convention
+    # 'PL',  # pylint
+    'PLW0602', # global-variable-not-assigned
+    # 'PERF', # performance anti-patterns
+    # 'PT',  # pytest style
+    # 'PIE',  # misc lints
+    # 'RET',  # improvements for return statements
+    # 'RSE',  # improvements for rise statements
+    # 'S',  # security testing
+    # 'SIM',  # simplify code
+    # 'T10',  # debugging statements
+    # 'T20',  # print statements
+    # 'TID',  # tidier imports
+    # 'TRY',  # better exceptions
+    # 'UP',  # upgrade syntax for newer versions of the language
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
