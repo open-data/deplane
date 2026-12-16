@@ -23,7 +23,7 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.oxml.text.paragraph import CT_P
 from docx.oxml.xmlchemy import BaseOxmlElement
-from docx.shared import Cm, Length
+from docx.shared import Cm, Length, RGBColor
 from docx.table import Table, _Cell
 from docx.text.paragraph import Paragraph
 from lxml import etree
@@ -94,6 +94,37 @@ STRINGS = [
 
 NAP_MATCH = re.compile(r'^nap(\d)*$')
 
+EXCEL_STYLE_LABELS = {
+    'excel_header_style': (_('Sheet Headings'), _('e.g. Resource Name')),
+    'excel_column_heading_style': (_('Column Headings'), _('e.g. Field Label')),
+    'excel_example_style': (_('Example Rows'), _('e.g. Example Value')),
+    'excel_edge_style': (_('Required Cells'), ''),
+    'excel_error_style': (_('Errored Cells'), _('e.g. Data Cell Input Error')),
+}
+
+DEFAULT_EXCEL_STYLES = {
+    'excel_header_style': {  # Sheet Headings
+        'PatternFill': {'patternType': 'solid', 'fgColor': 'FF90AFC5'},
+        'Font': {'color': 'FF000000', 'bold': True, 'size': 16},
+    },
+    'excel_column_heading_style': {  # Column Headings
+        'PatternFill': {'patternType': 'solid', 'fgColor': 'FF90AFC5'},
+        'Font': {'color': 'FF000000', 'underline': 'single'},
+    },
+    'excel_example_style': {  # Example Rows
+        'PatternFill': {'patternType': 'solid', 'fgColor': 'FFDDD9C4'},
+        'Font': {'color': 'FF000000'},
+    },
+    'excel_edge_style': {  # Required Cells
+        'PatternFill': {'patternType': 'solid', 'fgColor': 'FF336B87'},
+        'Font': {'color': 'FFFFFFFF'},
+    },
+    'excel_error_style': {  # Errored Cells
+        'PatternFill': {'patternType': 'solid', 'fgColor': 'FFC00000'},
+        'Font': {'color': 'FFFFFFFF'},
+    },
+}
+
 
 @click.command()
 @click.argument('lang', type=click.Choice(['en', 'fr']))
@@ -123,6 +154,8 @@ def deplane(
     """
     Create Data Element Profile docx based on ckanext-recombinant json schema
     """
+    if not github:
+        github = 'master'
     if not domain:
         domain = 'https://open.canada.ca/data'
     if not filename.lower().endswith('.docx'):
@@ -301,6 +334,28 @@ Indicates what the system will accept in this field."""
         trow(_('Code'), _('English'), _('French'))
         trow('CODE1', _('English Description 1'), _('French Description 1'))
         trow('CODE2', _('English Description 2'), _('French Description 2'))
+
+    document.add_heading(_('\nTemplate Styles'), 1)
+    document.add_paragraph(
+        _(
+            'The following table provides the current, configurable styling '
+            'for the Excel Templates:'
+        )
+    )
+    with build_table(
+        document, [Cm(4.69), Cm(11.80)], top_color='d9d9d9', left_color='c6d9f1'
+    ) as (trow, mrow, ttable):
+        trow(_('Classification'), _('Current Styling'))
+        for style, style_obj in DEFAULT_EXCEL_STYLES.items():
+            _style_obj = dict(style_obj, **schema.get(style, {}))
+            fill_color = str(_style_obj['PatternFill']['fgColor']).strip()[-6:]
+            font_color = str(_style_obj['Font']['color']).strip()[-6:]
+            trow(
+                EXCEL_STYLE_LABELS[style][0],
+                EXCEL_STYLE_LABELS[style][1],
+                bg_color=fill_color,  # pyright: ignore[reportCallIssue]
+                font_color=font_color,  # pyright: ignore[reportCallIssue]
+            )
 
     document.add_page_break()
 
@@ -598,7 +653,7 @@ def delete_paragraph(para: Paragraph) -> None:
 
 
 @contextmanager
-def build_table(
+def build_table(  # noqa: C901
     document: DocumentObject, widths: List[Cm], **format_args: Any
 ) -> Generator[tuple[TextRow, MarkdownRow, NestedTable], None, None]:
     """
@@ -609,14 +664,28 @@ def build_table(
     table = document.add_table(rows=0, cols=len(widths))
     table.autofit = False
 
-    def trow(first: str, *rest: Any):
+    def trow(
+        first: str,
+        *rest: Any,
+        bg_color: Optional[str] = None,
+        font_color: Optional[str] = None,
+    ):
         """Add a text row to table"""
         cells = table.add_row().cells
         cells[0].text = first
         for i, c in enumerate(rest, 1):
             cells[i].text = c
+            if bg_color:
+                set_cell_background(cells[i], bg_color)
+            if font_color:
+                set_cell_font_color(cells[i], font_color)
 
-    def mrow(first: str, *rest: Any):
+    def mrow(
+        first: str,
+        *rest: Any,
+        bg_color: Optional[str] = None,
+        font_color: Optional[str] = None,
+    ):
         """Add a markdown row to table"""
         cells = table.add_row().cells
         cells[0].text = first
@@ -624,6 +693,10 @@ def build_table(
             if c:
                 delete_paragraph(cells[i].paragraphs[0])
             insert_markdown(cells[i], c)
+            if bg_color:
+                set_cell_background(cells[i], bg_color)
+            if font_color:
+                set_cell_font_color(cells[i], font_color)
 
     @contextmanager
     def ttable(inner_widths: List[Cm], **inner_format_args: Any):
@@ -721,6 +794,34 @@ def insert_markdown(document: Union[DocumentObject, _Cell], markdown: str):  # n
 
         else:
             assert 0, element.tag
+
+
+def set_cell_background(cell: _Cell, color: Optional[str] = None):
+    """
+    Set a cell's background color
+    """
+    tc_pr = cast(BaseOxmlElement, cell._tc.get_or_add_tcPr())
+    shading = tc_pr.find(qn('w:shd'))
+    if color is None:
+        if shading is not None:
+            tc_pr.remove(shading)
+        return
+    if shading is None:
+        shading = cast(BaseOxmlElement, OxmlElement('w:shd'))
+        tc_pr.append(shading)
+    shading.set(qn('w:fill'), color[-6:].upper())
+
+
+def set_cell_font_color(cell: _Cell, color: Optional[str] = None):
+    """
+    Set font color for all runs in a cell
+    """
+    if color is None:
+        return
+    rgb = RGBColor.from_string(color[-6:].upper())
+    for paragraph in cell.paragraphs:
+        for run in paragraph.runs:
+            run.font.color.rgb = rgb
 
 
 def format_table(  # noqa: C901

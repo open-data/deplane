@@ -1,14 +1,18 @@
 import os
 from typing import Any, Dict, List, Tuple
+from xmlrpc.client import boolean
 
 import click
 from docx import Document
 from docx.document import Document as DocumentObject
+from docx.oxml.ns import qn
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.error import CommentMark
 from ruamel.yaml.scalarstring import FoldedScalarString, LiteralScalarString
 from ruamel.yaml.tokens import CommentToken
+
+from deplane.deplane.cli import DEFAULT_EXCEL_STYLES
 
 DEV_DIRECTIVES = {
     'published_computed_field': ('published_resource_computed_field', True),
@@ -29,6 +33,14 @@ FORMAT_TYPE = {  # convert Format Type to datastore_type
     'Text Array': '_text',
     'Date': 'date',
     'Timestamp': 'timestamp',
+}
+
+EXCEL_STYLES_MAPPING = {
+    'Sheet Headings': 'excel_header_style',
+    'Column Headings': 'excel_column_heading_style',
+    'Example Rows': 'excel_example_style',
+    'Required Cells': 'excel_edge_style',
+    'Errored Cells': 'excel_error_style',
 }
 
 SEQUENCE_COMMENT = """
@@ -125,10 +137,11 @@ GENO_DIRECTIVE_ORDER = [
     'datastore_text_types',
     'resources',
     # excel
-    'excel_column_heading_style',
-    'excel_edge_style',
-    'excel_example_style',
-    'excel_header_style',
+    'excel_header_style',  # Sheet Headings
+    'excel_column_heading_style',  # Column Headings
+    'excel_example_style',  # Example Rows
+    'excel_edge_style',  # Required Cells
+    'excel_error_style',  # Errored Cells
     'datatables_style',
 ]
 
@@ -223,9 +236,19 @@ FIELD_DIRECTIVE_ORDER = [
     help='Output extra field directives as comments below each '
     'field. Helpful for developing new Schemas.',
 )
+@click.option(
+    '-s',
+    '--skip-migration-raises',
+    is_flag=True,
+    help='Do not raise Exceptions on missing or changed field choices.',
+)
 @click.option('-l', '--max-line', default=88, help='Max line length to write to YAML')
 def replane(  # noqa: C901
-    yaml_file: str, docx_file: str, field_helpers: bool = False, max_line: int = 88
+    yaml_file: str,
+    docx_file: str,
+    field_helpers: bool = False,
+    skip_migration_raises: bool = False,
+    max_line: int = 88,
 ):
     """
     Create YAML based on Data Element Profile docx
@@ -242,7 +265,7 @@ def replane(  # noqa: C901
         geno = CommentedMap()
         new_geno = True
     document = Document(docx_file)
-    dep_dict, dep_titles = read_docx(document)
+    dep_dict, dep_titles, dep_styles = read_docx(document)
     dtype = dep_titles[0].lower().replace(' ', '_')
     dtitle = dep_titles[0]
     rtitles = dep_titles[1:]
@@ -266,6 +289,9 @@ def replane(  # noqa: C901
         geno['collection'] = 'CHANGE_ME'
     if new_geno and 'datastore_create_sequences' not in geno:
         geno['datastore_create_sequences'] = {f'{dtype}_seq': 'CHANGE_ME[INT]'}
+
+    for _directive, val in dep_styles.items():
+        geno[_directive] = val
 
     def _new_resource(_rtitle: str, _rname: str) -> CommentedMap:
         """
@@ -377,6 +403,7 @@ def replane(  # noqa: C901
         'datastore_create_sequences', before=SEQUENCE_COMMENT
     )
     geno.yaml_set_comment_before_after_key('resources', before='\n')
+    geno.yaml_set_comment_before_after_key('excel_header_style', before='\n')
 
     for rindex, resource in enumerate(geno['resources'], 1):
         rname = f'{dtype}_res_{rindex}'
@@ -398,6 +425,11 @@ def replane(  # noqa: C901
             is_dev_field = False
             _magic_db_string = []
             if field['datastore_id'] in dep_fields:
+                # update dev flags
+                for _directive, _value in DEV_DIRECTIVES.values():
+                    if _directive in dep_field:
+                        is_dev_field = True
+                        field[_directive] = dep_field[_directive]
                 # update common keys
                 for _directive in (
                     'label',
@@ -414,7 +446,7 @@ def replane(  # noqa: C901
                 ):
                     if _directive in dep_field:
                         field[_directive] = dep_field[_directive]
-                if field.get('excel_required'):
+                if field.get('excel_required') and not is_dev_field:
                     _magic_db_string.append(
                         DB_VALIDATION_STRINGS['REQUIRED'].format(
                             fid=field['datastore_id']
@@ -447,27 +479,36 @@ def replane(  # noqa: C901
                     field['max_chars'] = int(dep_field['max_chars'])
                     field.setdefault('form_attrs', CommentedMap())
                     field['form_attrs']['maxlength'] = int(dep_field['max_chars'])
-                    _magic_db_string.append(
-                        DB_VALIDATION_STRINGS['MAX_CHARS'].format(
-                            fid=field['datastore_id'], limit=int(dep_field['max_chars'])
+                    if not is_dev_field:
+                        _magic_db_string.append(
+                            DB_VALIDATION_STRINGS['MAX_CHARS'].format(
+                                fid=field['datastore_id'],
+                                limit=int(dep_field['max_chars']),
+                            )
                         )
-                    )
-                # TODO: check to make sure no choice values were removed/modified.
-                #       raise an Exception if they were, as that would mean
-                #       a data migration.
                 # update choices in choices_file
                 if 'choices_file' in field and 'choices' in dep_field:
                     choices_dict = dep_field.pop('choices')
                     choices_file = (
                         os.path.dirname(yaml_file) + '/' + field['choices_file']
                     )
+                    if os.path.isfile(choices_file):
+                        with open(choices_file, encoding='utf-8') as f:
+                            existing_choices = _yaml.load(f) or {}
+                            validate_choices(
+                                existing_choices, choices_dict, skip_migration_raises
+                            )
                     with open(choices_file, 'w') as f:
                         _yaml.dump(choices_dict, f)
                 # update in YAML choice dict
                 elif 'choices' in dep_field:
                     choices_dict = dep_field.pop('choices')
+                    if field.get('choices'):
+                        validate_choices(
+                            field['choices'], choices_dict, skip_migration_raises
+                        )
                     field['choices'] = choices_dict
-                if field.get('choices'):
+                if field.get('choices') and not is_dev_field:
                     if field.get('datastore_type') == '_text':
                         _magic_db_string.append(
                             DB_VALIDATION_STRINGS['MULTI_CHOICES'].format(
@@ -480,11 +521,6 @@ def replane(  # noqa: C901
                                 fid=field['datastore_id']
                             )
                         )
-                # update dev flags
-                for _directive, _value in DEV_DIRECTIVES.values():
-                    if _directive in dep_field:
-                        is_dev_field = True
-                        field[_directive] = dep_field[_directive]
                 # update examples
                 if example:
                     examples = resource.get('examples', {})
@@ -513,7 +549,7 @@ def replane(  # noqa: C901
                         ]
                     )
                 new_fields.append(field)
-                if _magic_db_string:
+                if _magic_db_string and not is_dev_field:
                     magic_db_strings.append('\n    '.join(_magic_db_string) + '\n')
         for datastore_id, field in existing_fields.items():
             click.echo(f'WARNING: Field not found in DEP: {datastore_id}')
@@ -531,7 +567,9 @@ def replane(  # noqa: C901
         _yaml.dump(geno, f)
 
 
-def read_docx(document: DocumentObject) -> Tuple[Dict[str, Any], List[str]]:  # noqa: C901
+def read_docx(  # noqa: C901
+    document: DocumentObject,
+) -> Tuple[Dict[str, Any], List[str], Dict[str, Any]]:
     """
     Reads the generated DOCX from the deplane tool.
     """
@@ -568,9 +606,58 @@ def read_docx(document: DocumentObject) -> Tuple[Dict[str, Any], List[str]]:  # 
 
     heading_index = 0
     developer_flags = []
+    excel_styles_config = DEFAULT_EXCEL_STYLES
     for index, table in enumerate(document.tables):
         if index in [0, 1]:
             continue  # skip reference tables
+
+        if index == 2:
+            is_style_table = False
+            for row_index, row in enumerate(table.rows):
+                if row_index == 0:
+                    # check to see if the table is a style one
+                    if row.cells[0].text.strip() == 'Classification':
+                        is_style_table = True
+                        continue  # skip table headers
+                    else:
+                        break
+                _directive = EXCEL_STYLES_MAPPING[str(row.cells[0].text).strip()]
+                _cell = row.cells[1]
+                shading = _cell._tc.get_or_add_tcPr().find(qn('w:shd'))
+                bg_color = None
+                if shading is not None:
+                    _color = shading.get(qn('w:fill'))
+                    if _color and _color != 'auto':
+                        bg_color = f'FF{_color.upper()}'
+                font_color = None
+                for paragraph in _cell.paragraphs:
+                    for run in paragraph.runs:
+                        _color = run.font.color.rgb
+                        if _color:
+                            font_color = f'FF{str(_color).upper()}'
+                if bg_color:
+                    excel_styles_config[_directive]['PatternFill']['fgColor'] = bg_color
+                if font_color:
+                    excel_styles_config[_directive]['Font']['color'] = font_color
+            if is_style_table:
+                continue
+
+        excel_styles_config['datatables_style'] = {
+            'header': {
+                'bgColor': excel_styles_config['excel_header_style']['PatternFill'][
+                    'fgColor'
+                ][-6:]
+            },
+            'select': {
+                'bgColor': lighten_color(
+                    excel_styles_config['excel_header_style']['PatternFill']['fgColor'][
+                        -6:
+                    ],
+                    0.35,
+                ),
+                'fgColor': 333333,
+            },
+        }
 
         dep_field = {}
         is_options_table = False
@@ -684,6 +771,19 @@ def read_docx(document: DocumentObject) -> Tuple[Dict[str, Any], List[str]]:  # 
                 'en': dep_field['Description EN'],
                 'fr': dep_field['Description FR'],
             }
+        is_conditional = False
+        for f in ('Obligation', 'Obligation EN', 'Obligation FR'):
+            if 'conditional' not in str(dep_field.get(f, '')).lower():
+                continue
+            is_conditional = True
+        if dep_field.get('Obligation') and not dep_field.get('Obligation EN'):
+            dep_field['Obligation EN'] = (
+                'Conditional' if is_conditional else dep_field['Obligation']
+            )
+        if dep_field.get('Obligation') and not dep_field.get('Obligation FR'):
+            dep_field['Obligation FR'] = (
+                'Conditionnel' if is_conditional else dep_field['Obligation']
+            )
         if dep_field.get('Obligation EN') and dep_field.get('Obligation FR'):
             field_data['obligation'] = {
                 'en': dep_field['Obligation EN'],
@@ -706,4 +806,54 @@ def read_docx(document: DocumentObject) -> Tuple[Dict[str, Any], List[str]]:  # 
         if dep_field.get('Character Limit'):
             field_data['max_chars'] = dep_field['Character Limit']
         dep_data_dict[resource_title][field_id] = field_data
-    return dep_data_dict, dep_titles
+    return dep_data_dict, dep_titles, excel_styles_config
+
+
+def lighten_color(hex_color: str, amount: float = 0.5) -> str:
+    """
+    Lighten a hex colour by blending it with white
+    """
+    hex_color = hex_color.lstrip('#')[-6:]
+    rgb = [int(hex_color[i : i + 2], 16) for i in (0, 2, 4)]
+    lightened = [round(c + (255 - c) * amount) for c in rgb]
+    return ''.join(f'{c:02X}' for c in lightened)
+
+
+def validate_choices(
+    existing: Dict[str, Any], updated: Dict[str, Any], only_log: boolean = False
+):
+    """
+    Ensure existing choice codes and labels have not changed.
+    """
+    for code, labels in existing.items():
+        if code not in updated:
+            if only_log:
+                click.echo(
+                    f'WARNING: Choice "{code}" was removed. '
+                    'This requires a data migration.'
+                )
+                continue
+            raise ValueError(
+                f'Choice "{code}" was removed. This requires a data migration.'
+            )
+        for lang, label in labels.items():
+            if lang not in updated[code]:
+                if only_log:
+                    click.echo(
+                        f'WARNING: Choice "{code}" is missing its "{lang}" label.'
+                    )
+                    continue
+                raise ValueError(f'Choice "{code}" is missing its "{lang}" label.')
+            if updated[code][lang] != label:
+                if only_log:
+                    click.echo(
+                        f'WARNING: Choice "{code}" ({lang}) was modified: '
+                        f'"{label}" -> "{updated[code][lang]}". This '
+                        'requires a data migration.'
+                    )
+                    continue
+                raise ValueError(
+                    f'Choice "{code}" ({lang}) was modified: '
+                    f'"{label}" -> "{updated[code][lang]}". '
+                    'This requires a data migration.'
+                )
