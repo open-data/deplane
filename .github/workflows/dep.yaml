@@ -68,5 +68,5 @@ jobs:
           git config user.email github-actions@github.com;
           git add dep;
           datetime=$(TZ="America/Toronto" date +"%Y-%m-%d %I:%M %p");
-          git commit -m "Generated DEPs (${datetime})";
+          git commit -m "Generated DEPs (${datetime} EST)";
           git push -f origin master;
