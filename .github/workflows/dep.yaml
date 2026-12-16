@@ -53,13 +53,13 @@ jobs:
           );
 
           echo "Generating Data Element Profiles";
-          echo "\n";
+          echo -e "\n";
 
           for dep in "${!deps[@]}"; do
             echo "${deps[$dep]}";
             uv run deplane en ${dep} dep/${dep}-en.docx
             uv run deplane fr ${dep} dep/${dep}-fr.docx
-            echo "\n";
+            echo -e "\n";
           done;
 
           ls -la dep;
