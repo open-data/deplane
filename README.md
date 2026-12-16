@@ -64,7 +64,7 @@ It does *NOT* update:
 
 It has the capability of adding new Schemas from scratch. So if the given YAML file does not exist or is empty, it will generate a full Recombinant Geno and Chromo for each Resource from the DEP docx file. This heavily lowers human interaction for creating a new Schema. It also has the capability of adding new fields to existing Resource Schemas. If generating a brand new Schema, it *WILL* generate some basic pSQL trigger code.
 
-The replane tool also orders all of the directives in the Schema's Geno level, Chromo level, and Field level. The helps organize and normalize all of the Schemas.
+The replane tool also orders all of the directives in the Schema's Geno level, Chromo level, and Field level. This helps organize and normalize all of the Schemas.
 
 Usage
 -----
